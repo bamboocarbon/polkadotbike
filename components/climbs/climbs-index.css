@@ -103,3 +103,7 @@
 
 /* Keep the category badge its natural width rather than stretching across its grid column. */
 .ci-wrap .ci-list .cc-cat { justify-self: start; }
+
+/* Parenthetical in the page title: same heading, visibly secondary. */
+.hero h1 .cl-note { display: block; font-size: 20px; font-weight: 700; color: rgba(15, 23, 42, 0.65); letter-spacing: -0.2px; margin: 8px 0 4px; }
+@media (max-width: 768px) { .hero h1 .cl-note { font-size: 16px; } }

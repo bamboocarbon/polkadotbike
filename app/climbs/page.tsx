@@ -10,7 +10,7 @@ const PAGE_URL = 'https://polkadotbike.com/climbs';
 // "Major" (not "Every") deliberately, since Cat3 climbs are filtered out
 // below — Robin's call 2026-08-15: revisit this wording once Giro/Tour are
 // mapped and the minor (Cat3) climbs get added back in.
-const TITLE = 'Every Major Climb of the 2026 Grand Tours · Polka Dot Bike';
+const TITLE = 'Every Major Climb of the 2026 Grand Tours (2027 Added as Confirmed) · Polka Dot Bike';
 const DESCRIPTION =
   "All 80 major, categorised climbs of the 2026 Tour de France, Giro d'Italia and Vuelta a España — gradient, length, summit altitude and the gearing you'd need for each.";
 
@@ -161,7 +161,7 @@ export default function ClimbsIndexPage() {
       <div className="hero">
         <h1>
           Every major climb of the 2026 Grand Tours
-          <br />
+          <span className="cl-note"> (with 2027 climbs being added as confirmed)</span>
           <span className="cl-sub">Giro d&apos;Italia · Tour de France · Vuelta a España</span>
         </h1>
       </div>
