@@ -105,7 +105,9 @@ const climbs: ClimbIndexItem[] = (climbIndexData.climbs as RawClimb[])
       ready: race === 'vuelta' || ((race === 'tdf' || race === 'giro') && hasRouteData(c.slug)),
       haystack: fold(`${c.name} ${c.range}`),
     };
-  });
+  })
+  // One alphabetical list across all years/races (accent-insensitive, so "Écrins" sorts under E).
+  .sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
 
 function buildJsonLd() {
   return {
