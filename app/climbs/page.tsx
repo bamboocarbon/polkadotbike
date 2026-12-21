@@ -60,6 +60,7 @@ interface RawClimb {
   grad: number;
   elev: number;
   races: string[];
+  ascents: { race: string; stageDate?: string }[];
   hasPage: boolean;
   /** Hand-flagged entries (unconfirmed leaked-route climbs, alternate ascents of an already-listed
    *  climb) — never listed here regardless of category. */
@@ -76,10 +77,17 @@ function fold(s: string): string {
 // title above.
 const MAJOR_CATS = new Set(['HC', 'Cat1', 'Cat2', 'ESP']);
 
+// 2027 climbs (races 'tdf27' / 'giro27') are listed too, for the 2027 filter.
+// Their categories aren't official yet ('TBC'), so they bypass MAJOR_CATS.
+const is2027 = (c: RawClimb) => c.races[0] === 'tdf27' || c.races[0] === 'giro27';
+
 const climbs: ClimbIndexItem[] = (climbIndexData.climbs as RawClimb[])
-  .filter((c) => c.hasPage && MAJOR_CATS.has(c.cat) && !c.speculative)
+  .filter((c) => c.hasPage && !c.speculative && (MAJOR_CATS.has(c.cat) || is2027(c)))
   .map((c) => {
-    const race = c.races[0] as 'tdf' | 'giro' | 'vuelta';
+    const race = c.races[0].replace('27', '') as 'tdf' | 'giro' | 'vuelta';
+    const years = Array.from(
+      new Set(c.ascents.map((a) => Number((a.stageDate || '').slice(0, 4))).filter(Boolean)),
+    ).sort();
     return {
       slug: c.slug,
       name: c.name,
@@ -89,6 +97,7 @@ const climbs: ClimbIndexItem[] = (climbIndexData.climbs as RawClimb[])
       elev: c.elev,
       race,
       raceLabel: RACE_LABELS[race] || race,
+      years,
       // Vuelta climbs are all ready. Giro and TDF are per-climb (Giro
       // batch landed 2026-09-07): only the ones with a real GPX-processed
       // route (data/climbs/routes/<slug>.json) are clickable, the rest

@@ -11,6 +11,8 @@ export interface ClimbIndexItem {
   elev: number;
   race: 'tdf' | 'giro' | 'vuelta';
   raceLabel: string;
+  /** Race years this climb features in, e.g. [2026] or [2026, 2027]. */
+  years: number[];
   /** True once this climb has real, verified route data and its own detail
    *  page. Vuelta climbs all qualify; Giro/Tour climbs qualify per-slug
    *  once they have GPX-processed route data — the rest render greyed
@@ -28,6 +30,8 @@ const RACE_CHIPS: { key: 'all' | 'tdf' | 'giro' | 'vuelta'; label: string; disab
   { key: 'vuelta', label: 'Vuelta' },
 ];
 
+const YEAR_CHIPS = [2026, 2027];
+
 function fold(s: string): string {
   return s
     .normalize('NFD')
@@ -39,14 +43,20 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
   const [query, setQuery] = useState('');
   const [race, setRace] = useState<'all' | 'tdf' | 'giro' | 'vuelta'>('all');
 
+  // Year chips are toggles, independent of the race chips: none selected = any year.
+  const [years, setYears] = useState<number[]>([]);
+  const toggleYear = (y: number) =>
+    setYears((cur) => (cur.includes(y) ? cur.filter((v) => v !== y) : [...cur, y]));
+
   const filtered = useMemo(() => {
     const q = fold(query.trim());
     return climbs.filter((c) => {
       const okQ = !q || c.haystack.indexOf(q) !== -1;
       const okR = race === 'all' || c.race === race;
-      return okQ && okR;
+      const okY = years.length === 0 || c.years.some((y) => years.includes(y));
+      return okQ && okR && okY;
     });
-  }, [climbs, query, race]);
+  }, [climbs, query, race, years]);
 
   return (
     <>
@@ -73,6 +83,18 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
             {chip.label}
           </button>
         ))}
+        <span className="ci-sep" aria-hidden="true" />
+        {YEAR_CHIPS.map((y) => (
+          <button
+            key={y}
+            type="button"
+            aria-pressed={years.includes(y)}
+            className={`ci-chip ci-chip-year${years.includes(y) ? ' active' : ''}`}
+            onClick={() => toggleYear(y)}
+          >
+            {y}
+          </button>
+        ))}
       </div>
 
       <div className="ci-count">{filtered.length} {filtered.length === 1 ? 'climb' : 'climbs'}</div>
@@ -84,7 +106,7 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
               <span className={`cc-cat cat-${c.cat.toLowerCase()}`}>{c.cat}</span>
               <span className="ci-name">{c.name}</span>
               <span className="ci-meta">
-                {c.len}km · {c.grad}% · {c.elev.toLocaleString()}m · {c.raceLabel}
+                {c.len}km · {c.grad}% · {c.elev.toLocaleString()}m · {c.raceLabel} · {c.years.join(', ')}
                 {!c.ready && ' · coming soon'}
               </span>
             </>
