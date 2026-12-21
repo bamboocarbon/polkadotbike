@@ -32,6 +32,31 @@ const RACE_CHIPS: { key: 'all' | 'tdf' | 'giro' | 'vuelta'; label: string; disab
 
 const YEAR_CHIPS = [2026, 2027];
 
+type SortKey = 'cat' | 'name' | 'len' | 'grad' | 'elev' | 'event' | 'year';
+const COLUMNS: { key: SortKey; label: string }[] = [
+  { key: 'cat', label: 'Category' },
+  { key: 'name', label: 'Climb' },
+  { key: 'len', label: 'Length' },
+  { key: 'grad', label: 'Gradient' },
+  { key: 'elev', label: 'Vert climb' },
+  { key: 'event', label: 'Event' },
+  { key: 'year', label: 'Year' },
+];
+// Hardest first when ascending: HC, then the Vuelta's ESP, Cat1, Cat2, unconfirmed last.
+const CAT_RANK: Record<string, number> = { HC: 0, ESP: 1, Cat1: 2, Cat2: 3, TBC: 4 };
+
+function cmp(a: ClimbIndexItem, b: ClimbIndexItem, key: SortKey): number {
+  switch (key) {
+    case 'cat': return (CAT_RANK[a.cat] ?? 9) - (CAT_RANK[b.cat] ?? 9);
+    case 'name': return fold(a.name).localeCompare(fold(b.name));
+    case 'len': return a.len - b.len;
+    case 'grad': return a.grad - b.grad;
+    case 'elev': return a.elev - b.elev;
+    case 'event': return a.raceLabel.localeCompare(b.raceLabel);
+    case 'year': return Math.min(...a.years) - Math.min(...b.years);
+  }
+}
+
 function fold(s: string): string {
   return s
     .normalize('NFD')
@@ -48,15 +73,21 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
   const toggleYear = (y: number) =>
     setYears((cur) => (cur.includes(y) ? cur.filter((v) => v !== y) : [...cur, y]));
 
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 });
+  const onSort = (key: SortKey) =>
+    setSort((cur) => (cur.key === key ? { key, dir: (cur.dir * -1) as 1 | -1 } : { key, dir: 1 }));
+
   const filtered = useMemo(() => {
     const q = fold(query.trim());
-    return climbs.filter((c) => {
+    const list = climbs.filter((c) => {
       const okQ = !q || c.haystack.indexOf(q) !== -1;
       const okR = race === 'all' || c.race === race;
       const okY = years.length === 0 || c.years.some((y) => years.includes(y));
       return okQ && okR && okY;
     });
-  }, [climbs, query, race, years]);
+    // Sort applies after filtering; ties fall back to A–Z by name.
+    return list.sort((a, b) => sort.dir * cmp(a, b, sort.key) || fold(a.name).localeCompare(fold(b.name)));
+  }, [climbs, query, race, years, sort]);
 
   return (
     <>
@@ -99,16 +130,40 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
 
       <div className="ci-count">{filtered.length} {filtered.length === 1 ? 'climb' : 'climbs'}</div>
 
+      <div className="ci-head" role="group" aria-label="Sort climbs">
+        {COLUMNS.map((col) => {
+          const active = sort.key === col.key;
+          return (
+            <button
+              key={col.key}
+              type="button"
+              data-col={col.key}
+              className={`ci-sort${active ? ' active' : ''}`}
+              aria-label={`Sort by ${col.label}`}
+              aria-pressed={active}
+              onClick={() => onSort(col.key)}
+            >
+              {col.label}
+              <span className="ci-arrow" aria-hidden="true">{active ? (sort.dir === 1 ? '▲' : '▼') : '⇅'}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <ul className="ci-list">
         {filtered.map((c) => {
           const inner = (
             <>
               <span className={`cc-cat cat-${c.cat.toLowerCase()}`}>{c.cat}</span>
-              <span className="ci-name">{c.name}</span>
-              <span className="ci-meta">
-                {c.len}km · {c.grad}% · {c.elev.toLocaleString()}m · {c.raceLabel} · {c.years.join(', ')}
-                {!c.ready && ' · coming soon'}
+              <span className="ci-name">
+                {c.name}
+                {!c.ready && <span className="ci-soon"> · coming soon</span>}
               </span>
+              <span className="ci-cell" data-col="len">{c.len}km</span>
+              <span className="ci-cell" data-col="grad">{c.grad}%</span>
+              <span className="ci-cell" data-col="elev">{c.elev.toLocaleString()}m</span>
+              <span className="ci-cell" data-col="event">{c.raceLabel}</span>
+              <span className="ci-cell" data-col="year">{c.years.join(', ')}</span>
             </>
           );
           return (

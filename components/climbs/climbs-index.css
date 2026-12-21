@@ -53,6 +53,23 @@
 .ci-chip-disabled { opacity: 0.4; cursor: not-allowed; }
 .ci-chip-disabled.active { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); color: var(--sec); }
 
+/* Column layout shared by the sort header and every row. */
+.ci-head, .ci-wrap .ci-list a, .ci-wrap .ci-list .ci-row-disabled {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) 76px 78px 84px 124px 84px; gap: 11px; align-items: center;
+}
+.ci-head { padding: 0 15px; margin-bottom: 6px; }
+.ci-sort {
+  background: none; border: 0; padding: 4px 0; font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); cursor: pointer; text-align: left; white-space: nowrap;
+}
+.ci-head .ci-sort:hover, .ci-head .ci-sort.active { color: #0f172a; background: none; border: 0; }
+.ci-arrow { margin-left: 4px; font-size: 10px; opacity: 0.6; }
+.ci-sort.active .ci-arrow { opacity: 1; color: #1a72e0; }
+.ci-head [data-col="len"], .ci-head [data-col="grad"], .ci-head [data-col="elev"],
+.ci-cell[data-col="len"], .ci-cell[data-col="grad"], .ci-cell[data-col="elev"] { text-align: right; justify-self: end; }
+.ci-cell { font-size: 0.84rem; color: var(--muted); }
+.ci-soon { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+
 .ci-count { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
 
 .ci-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -66,13 +83,19 @@
   background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.12); opacity: 0.4;
 }
 .ci-name { font-size: 1rem; font-weight: 700; color: #fff; }
-.ci-meta { font-size: 0.84rem; color: var(--muted); margin-left: auto; text-align: right; }
 .ci-none { padding: 22px; text-align: center; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 560px) {
-  .ci-meta { margin-left: 0; width: 100%; text-align: left; }
+  /* Narrow screens: header becomes a wrapped row of sort buttons; rows stack their figures. */
+  .ci-head { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 4px; }
+  .ci-wrap .ci-list a, .ci-wrap .ci-list .ci-row-disabled { display: flex; flex-wrap: wrap; gap: 4px 11px; }
+  .ci-list .ci-name, .ci-row-disabled .ci-name { flex: 1 1 calc(100% - 80px); min-width: 0; }
+  .ci-cell { font-size: 0.82rem; }
   /* Search box gets its own row so all 4 chips (All/Giro/Tour/Vuelta) wrap
      together onto the next line as one group, instead of "All" clinging
      to the end of the search row and splitting off from the rest. */
   #ci-search { flex-basis: 100%; }
 }
+
+/* Keep the category badge its natural width rather than stretching across its grid column. */
+.ci-wrap .ci-list .cc-cat { justify-self: start; }
