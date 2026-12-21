@@ -86,8 +86,8 @@
 .ci-none { padding: 22px; text-align: center; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 560px) {
-  /* Narrow screens: header becomes a wrapped row of sort buttons; rows stack their figures. */
-  .ci-head { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 4px; }
+  /* Narrow screens: no column sorting (header hidden); rows stack their figures. */
+  .ci-head { display: none; }
   .ci-wrap .ci-list a, .ci-wrap .ci-list .ci-row-disabled { display: flex; flex-wrap: wrap; gap: 4px 11px; }
   .ci-list .ci-name, .ci-row-disabled .ci-name { flex: 1 1 calc(100% - 80px); min-width: 0; }
   .ci-cell { font-size: 0.82rem; }
