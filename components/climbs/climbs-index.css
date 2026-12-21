@@ -95,6 +95,10 @@
      together onto the next line as one group, instead of "All" clinging
      to the end of the search row and splitting off from the rest. */
   #ci-search { flex-basis: 100%; }
+  /* All six chips (All/Giro/Tour/Vuelta/2026/2027) share one line on phones. */
+  .ci-tools { gap: 6px; }
+  .ci-sep { display: none; }
+  .ci-tools .ci-chip { flex: 1 1 0; min-width: 0; padding: 9px 2px; text-align: center; }
 }
 
 /* Keep the category badge its natural width rather than stretching across its grid column. */
