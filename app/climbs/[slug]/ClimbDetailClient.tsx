@@ -245,7 +245,7 @@ export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailCli
         <div className="climb-detail-grid">
           <div>
             <div className="glass" style={{ position: 'relative', height: 640, overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="map-view-btns" style={{ position: 'absolute', top: 10, left: 10, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {[...STOPS, ...(showPhotoButton ? [{ key: 'photo', label: 'Photo view' }] : [])].map((s) => (
                   <button
                     key={s.key}
@@ -265,7 +265,7 @@ export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailCli
                 ))}
               </div>
               {photoNote && !isPhoto && (
-                <div style={{ position: 'absolute', top: 54, left: 10, zIndex: 12, background: '#333', color: '#fff', padding: '8px 12px', borderRadius: 6, fontSize: 13 }}>
+                <div style={{ position: 'absolute', top: 92, left: 10, zIndex: 12, background: '#333', color: '#fff', padding: '8px 12px', borderRadius: 6, fontSize: 13 }}>
                   {photoNote}
                 </div>
               )}

@@ -1842,7 +1842,7 @@ export default function DebugScene({
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 8 }}>
+      <div className="map-top-right" style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 8 }}>
         {/* Strava link before Download GPX (Robin, 2026-09-18, re Montréal's
             Camillien-Houde link — applies to every climb with a Strava
             segment, not just this one, since both buttons share this one
@@ -1935,6 +1935,8 @@ export default function DebugScene({
       </div>
       <Canvas
         key={slug}
+        // Not drawn while another viewer covers it: a second live 3D scene is costly on a phone.
+        frameloop={viewActive ? 'always' : 'never'}
         // far was a fixed 500,000 — comfortably beyond anything a Grand Tour
         // climb's ~30,000-unit scene needs, but on Rebecca's Private Idaho's
         // wider footprintScale (6x) the basemap plane's padded far corner can

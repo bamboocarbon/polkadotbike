@@ -30,7 +30,12 @@ const LIFT_M = 0.5; // line height above the photographed surface: on the road, 
 // without shifting where it appears on screen.
 const PULL_TOWARD_CAMERA_M = 25;
 const MAX_SURFACE_GAP_M = 45; // beyond this a ray has hit a tunnel roof / cliff, not the road
-const RAYS_PER_FRAME = 12;
+// Phones get less work per frame: fewer draping rays, slower line rebuilds and coarser tiles.
+const PHONE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+const RAYS_PER_FRAME = PHONE ? 3 : 12;
+const LINE_REBUILD_MS = PHONE ? 500 : 200;
+const HEIGHTS_MS = PHONE ? 1200 : 700;
+const RIDGE_CHECK_MS = 120;
 const PLAY_DURATION_S = 40;
 const CAMERA_CLEARANCE_M = 120; // the camera never comes closer to the ground than this
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -91,6 +96,8 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
   // lifts change only the latter, so the camera settles back once the ground allows.
   const desired = useRef(new THREE.Spherical());
   const applied = useRef(new THREE.Spherical());
+  // Extra height to clear terrain while following. Eased, so the camera glides rather than bobbing.
+  const lift = useRef({ now: 0, goal: 0, checked: 0, ground: -Infinity });
   // Take over the 3D View camera on coming on screen; after that, follow from that view.
   const takeView = useRef(true);
   const posed = useRef(false);
@@ -112,6 +119,7 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
     t.registerPlugin(new ReorientationPlugin({ lat: pts[0].lat * DEG, lon: pts[0].lon * DEG, height: 0 }));
     // Only failing to load at all counts; one missing tile is not worth leaving the view for.
     t.addEventListener('load-error', () => { if (!t.root) onFail(); });
+    if (PHONE) t.errorTarget = 32; // after the Google plugin, which sets 20
     t.setCamera(camera);
     hits.current = pts.map(() => null);
     framed.current = false;
@@ -201,11 +209,11 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
     }
 
     const now = performance.now();
-    if (now - timers.current.heights > 700) {
+    if (now - timers.current.heights > HEIGHTS_MS) {
       timers.current.heights = now;
       current.current = heights();
     }
-    if (current.current.length && now - timers.current.line > 150) {
+    if (current.current.length && now - timers.current.line > LINE_REBUILD_MS) {
       timers.current.line = now;
       setLine(pts.map((p, i) => {
         const v = toWorld(tiles, p, current.current[i]);
@@ -243,6 +251,7 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
         }
         controls.current.target.lerp(rider, 1 - Math.exp(-dt / 0.35));
         camera.position.setFromSpherical(want).add(controls.current.target);
+        camera.position.y += lift.current.now;
         controls.current.update();
       }
       wasFollowing.current = followRef.current;
@@ -251,29 +260,40 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
     // Keep the camera out of the mountain: inside the mesh it renders as see-through shards.
     const orbit = controls.current;
     if (orbit) {
-      // 1. never below the ground directly underneath
-      raycaster.set(new THREE.Vector3(camera.position.x, 9000, camera.position.z), DOWN);
-      const ground = raycaster.intersectObject(tiles.group, true)[0];
-      let moved = false;
-      if (ground && camera.position.y < ground.point.y + CAMERA_CLEARANCE_M) {
-        camera.position.y = ground.point.y + CAMERA_CLEARANCE_M;
-        moved = true;
+      const l = lift.current;
+      if (now - l.checked > RIDGE_CHECK_MS) {
+        l.checked = now;
+        raycaster.set(new THREE.Vector3(camera.position.x, 9000, camera.position.z), DOWN);
+        const ground = raycaster.intersectObject(tiles.group, true)[0];
+        l.ground = ground ? ground.point.y : -Infinity;
+        if (followRef.current) {
+          // Rise while a ridge hides the rider or the ground is close; ease back down slowly.
+          const from = orbit.target.clone().add(new THREE.Vector3(0, 60, 0));
+          const toCamera = camera.position.clone().sub(from);
+          const reach = toCamera.length();
+          raycaster.set(from, toCamera.normalize());
+          raycaster.far = reach;
+          const hidden = raycaster.intersectObject(tiles.group, true).length > 0;
+          raycaster.far = Infinity;
+          const flatDist = Math.hypot(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
+          const unlifted = camera.position.y - l.now;
+          const needed = Math.max(0, l.ground + CAMERA_CLEARANCE_M - unlifted);
+          // never past 45 degrees: with half-loaded tiles the rider can sit inside the mesh
+          const most = Math.max(needed, flatDist - (unlifted - orbit.target.y));
+          l.goal = THREE.MathUtils.clamp(Math.max(needed, hidden ? l.now + reach * 0.05 : l.goal - reach * 0.002), 0, Math.max(0, most));
+        }
       }
-      // 2. never behind a ridge from the point being looked at: rise until it is visible
-      const from = orbit.target.clone().add(new THREE.Vector3(0, 60, 0));
-      const toCamera = camera.position.clone().sub(from);
-      const reach = toCamera.length();
-      raycaster.set(from, toCamera.normalize());
-      raycaster.far = reach;
-      // Only while following, and never past 45 degrees: with half-loaded tiles the point looked at
-      // can sit inside the mesh, and an uncapped rise ran away into the sky.
-      const below45 = camera.position.y - orbit.target.y < Math.hypot(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
-      if (followRef.current && below45 && raycaster.intersectObject(tiles.group, true).length) {
-        camera.position.y += reach * 0.02;
-        moved = true;
+      if (followRef.current) {
+        const before = l.now;
+        l.now += (l.goal - l.now) * (1 - Math.exp(-dt / 0.6));
+        camera.position.y += l.now - before;
+      } else {
+        l.now = l.goal = 0;
       }
-      raycaster.far = Infinity;
-      if (moved) orbit.update();
+      // Hard floor: ease up to the normal clearance, but never sit inside the ground.
+      const floor = l.ground + (followRef.current ? 40 : CAMERA_CLEARANCE_M);
+      if (camera.position.y < floor) camera.position.y = floor;
+      orbit.update();
       applied.current.setFromVector3(camera.position.clone().sub(orbit.target));
       if (active && !takeView.current) {
         const o = camera.position.clone().sub(orbit.target);
@@ -394,7 +414,7 @@ export default function PhotoScene({ slug, name, apiKey, active, onTravelChange,
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative', background: '#8fbbe8' }}>
-      <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
+      <div className="map-top-right" style={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
         <button
           onClick={() => { setPlaying(false); followRef.current = false; resetRef.current = true; }}
           style={{ padding: '8px 16px', background: '#555', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}

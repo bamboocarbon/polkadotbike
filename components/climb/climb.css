@@ -95,6 +95,13 @@
    ~340px wide on a phone, and "Download GPX" text is too much alongside
    "Reset view" and the Plan/3D View/Wedge row opposite it — hidden below
    600px, same phone breakpoint climb.css already uses for .stats-row. */
+/* On a phone the view buttons (left) and Reset view / Overview (right) do not fit on one row:
+   tighten the left ones and drop the right-hand group underneath. */
+@media (max-width: 600px) {
+  .map-view-btns button { padding: 7px 11px !important; }
+  .map-top-right { top: 50px !important; }
+  .map-top-right button { padding: 7px 11px !important; }
+}
 .map-gpx-btn { display: inline-flex; align-items: center; padding: 8px 16px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 6px; color: #fff; font-size: 13px; text-decoration: none; cursor: pointer; }
 .map-gpx-btn:hover { border-color: #fff; }
 @media (max-width: 600px) { .map-gpx-btn { display: none; } }
