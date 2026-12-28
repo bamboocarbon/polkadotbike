@@ -159,7 +159,7 @@ export default async function ClimbDetailPage({ params }: { params: Promise<{ sl
           dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
         />
       ))}
-      <ClimbDetailClient name={climb.name} summary={summary} />
+      <ClimbDetailClient name={climb.name} cat={climb.cat} summary={summary} />
     </>
   );
 }

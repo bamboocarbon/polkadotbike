@@ -70,7 +70,7 @@ export default function PrivacyPage() {
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="glass intro">
           <p style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600, marginBottom: 10 }}>
-            Last updated: 11 September 2026
+            Last updated: 28 December 2026
           </p>
           <p><span className="pdb-brand">Polka<span className="pdb-dot">DOT</span>Bike</span> is a one-person run website of cycling calculators. It has no accounts, no logins and no sign-up forms, so there is very little of your data for me to collect — and the little the calculators do remember stays on your own device. This page explains exactly what happens, including the third-party services the site relies on.</p>
         </div>
@@ -121,6 +121,7 @@ export default function PrivacyPage() {
           <ul>
             <li><b>Google Fonts</b> — serves the typeface used across the site.</li>
             <li><b>Map providers</b> — the Giro and Tour pages display interactive maps. The map software (Leaflet) and country outlines are loaded from content-delivery networks (Cloudflare, jsDelivr and unpkg), and the map tiles are provided by <b>CARTO</b> using <b>OpenStreetMap</b> data.</li>
+            <li><b>Google Maps</b> — only if you choose <b>Photo view</b> on a climb page, 3D imagery is loaded from Google Maps Platform under the <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Google Maps terms</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>. To stay within Google&apos;s usage limit, the site counts these loads and notes the IP address asking for up to a day.</li>
           </ul>
           <p>Each of these has its own privacy policy governing how it handles the requests it receives.</p>
         </div>

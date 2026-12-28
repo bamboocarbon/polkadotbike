@@ -1318,8 +1318,11 @@ const INITIAL_VIEW_ZOOM_OUT: Record<string, number> = {
   'sulmona-campo-di-giove': 1.2,
 };
 
-const SceneControls = forwardRef<ControlsHandle, { rd: RouteData; slug: string; state: SceneState; mapStyle: MapStyle }>(
-  function SceneControls({ rd, slug, state, mapStyle }, ref) {
+// Lowest the 3D View camera may sit above the ground, in scene units.
+const TERRAIN_CLEARANCE = 200;
+
+const SceneControls = forwardRef<ControlsHandle, { rd: RouteData; slug: string; state: SceneState; mapStyle: MapStyle; viewRef?: React.MutableRefObject<ViewPose | null>; viewActive: boolean; travelM: number }>(
+  function SceneControls({ rd, slug, state, mapStyle, viewRef, viewActive, travelM }, ref) {
     const { camera } = useThree();
     const controlsRef = useRef<any>(null);
     const meta = useBasemapMeta(slug, rd.footprintScale);
@@ -1592,6 +1595,60 @@ const SceneControls = forwardRef<ControlsHandle, { rd: RouteData; slug: string; 
     };
 
     useImperativeHandle(ref, () => ({ resetView, flyTo, flyToSmooth }));
+
+    // Keep the camera above the terrain however it got there (drag, wheel zoom or travel): the
+    // mesh is a single surface, so from underneath it shows its inside.
+    useFrame(() => {
+      const controls = controlsRef.current;
+      if (!isTerrain || !terrain || !controls) return;
+      const floor = terrainElevationAt(terrain, camera.position.x, camera.position.z) * rd.exaggeration + TERRAIN_CLEARANCE;
+      if (camera.position.y >= floor) return;
+      camera.position.y = floor;
+      desiredClearanceRef.current = Math.max(desiredClearanceRef.current ?? 0, TERRAIN_CLEARANCE);
+      isProgrammaticRef.current = true;
+      controls.update();
+      isProgrammaticRef.current = false;
+    });
+
+    // Share the 3D View camera with Photo view: publish it while on screen, take it back on return.
+    const takeView = useRef(false);
+    useEffect(() => {
+      if (!viewActive || !isTerrain) takeView.current = true;
+    }, [viewActive, isTerrain]);
+    useFrame(() => {
+      const controls = controlsRef.current;
+      if (!viewRef || !viewActive || !isTerrain || !terrain || !controls) return;
+      const scale = rd.footprintScale;
+      const pose = viewRef.current;
+      if (takeView.current && pose) {
+        takeView.current = false;
+        const x = pose.east * scale;
+        const z = -pose.north * scale;
+        const target = new THREE.Vector3(x, terrainElevationAt(terrain, x, z) * rd.exaggeration, z);
+        const flat = pose.dist * scale * Math.sin(pose.phi);
+        const offset = new THREE.Vector3(flat * Math.sin(pose.bearing), pose.dist * scale * Math.cos(pose.phi), -flat * Math.cos(pose.bearing));
+        desiredOffsetRef.current = offset.clone();
+        isProgrammaticRef.current = true;
+        camera.position.copy(target).add(offset);
+        camera.position.y = Math.max(camera.position.y, terrainElevationAt(terrain, camera.position.x, camera.position.z) * rd.exaggeration + 100);
+        desiredClearanceRef.current = camera.position.y - terrainElevationAt(terrain, camera.position.x, camera.position.z) * rd.exaggeration;
+        controls.target.copy(target);
+        controls.update();
+        isProgrammaticRef.current = false;
+        if (Math.abs(pose.travelM - travelM) > 1) flyTo(travelM);
+        return;
+      }
+      takeView.current = false;
+      const o = camera.position.clone().sub(controls.target);
+      viewRef.current = {
+        east: controls.target.x / scale,
+        north: -controls.target.z / scale,
+        bearing: Math.atan2(o.x, -o.z),
+        phi: Math.acos(THREE.MathUtils.clamp(o.y / o.length(), -1, 1)),
+        dist: o.length() / scale,
+        travelM,
+      };
+    });
     useEffect(resetView, [state, isTerrain, terrain]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
@@ -1609,7 +1666,7 @@ const SceneControls = forwardRef<ControlsHandle, { rd: RouteData; slug: string; 
         enableDamping
         dampingFactor={0.08}
         minPolarAngle={0.02}
-        maxPolarAngle={1.5}
+        maxPolarAngle={isTerrain ? 1.25 : 1.5}
         minDistance={wedgeZoomEnabled ? wedgeCloseCamZFor(bounds.cx) : bounds.diag * 0.03}
         maxDistance={state === 'C' ? wedgeCamZ : bounds.diag * 4}
         onChange={handleControlsChange}
@@ -1618,6 +1675,19 @@ const SceneControls = forwardRef<ControlsHandle, { rd: RouteData; slug: string; 
     );
   }
 );
+
+/** A camera view in real-world terms, so another viewer can reproduce it. */
+export interface ViewPose {
+  /** Point looked at, in metres east / north of the route start. */
+  east: number;
+  north: number;
+  /** Compass direction (radians) from that point to the camera, its tilt from vertical, and distance in metres. */
+  bearing: number;
+  phi: number;
+  dist: number;
+  /** Route position when the view was taken. */
+  travelM: number;
+}
 
 export interface TravelInfo {
   distanceM: number;
@@ -1631,6 +1701,11 @@ export default function DebugScene({
   state,
   mapStyle,
   onTravelChange,
+  syncDistanceM,
+  playing,
+  onPlayingChange,
+  viewRef,
+  viewActive = true,
   footprintScale = DEFAULT_FOOTPRINT_SCALE,
   playDurationS = DEFAULT_PLAY_DURATION_S,
   maxSmoothingM = DEFAULT_MAX_SMOOTHING_M,
@@ -1646,6 +1721,14 @@ export default function DebugScene({
    *  a parent page (e.g. a gear-achievability panel) react to where the
    *  user currently is on the climb without re-fetching route data itself. */
   onTravelChange?: (info: TravelInfo) => void;
+  /** Position set by another viewer on the same page; this one moves to match. */
+  syncDistanceM?: number;
+  /** Play state held by the page (shared between viewers). Omit to keep it in here. */
+  playing?: boolean;
+  onPlayingChange?: (playing: boolean) => void;
+  /** Camera view shared with another viewer, and whether this one is on screen. */
+  viewRef?: React.MutableRefObject<ViewPose | null>;
+  viewActive?: boolean;
   /** Horizontal (x/z) footprint multiplier — see DEFAULT_FOOTPRINT_SCALE's
    *  comment. Defaults to the value every Grand Tour climb already renders
    *  with; only Rebecca's Private Idaho currently passes a larger override. */
@@ -1690,7 +1773,9 @@ export default function DebugScene({
   const [smoothWindowMRaw, setSmoothWindowMRaw] = useState(0);
   const SMOOTH_STEP_M = 50;
   const smoothWindowM = Math.round(smoothWindowMRaw / SMOOTH_STEP_M) * SMOOTH_STEP_M;
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [ownPlaying, setOwnPlaying] = useState(false);
+  const isPlaying = playing ?? ownPlaying;
+  const setIsPlaying = onPlayingChange ?? setOwnPlaying;
   const rd = useRouteData(slug, footprintScale, exaggerationMultiplier);
 
   useEffect(() => {
@@ -1713,7 +1798,6 @@ export default function DebugScene({
       setTravelKm((prev) => {
         const next = Math.min(rd.lengthM, prev + dt * ratePerMs);
         controlsRef.current?.flyToSmooth(next, dt);
-        if (next >= rd.lengthM) setIsPlaying(false);
         return next;
       });
       raf = requestAnimationFrame(tick);
@@ -1721,6 +1805,19 @@ export default function DebugScene({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [isPlaying, rd, playDurationS]);
+
+  useEffect(() => {
+    if (rd && isPlaying && travelKm >= rd.lengthM) setIsPlaying(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rd, isPlaying, travelKm]);
+
+  useEffect(() => {
+    if (!rd || syncDistanceM === undefined || syncDistanceM === travelKm) return;
+    setIsPlaying(false);
+    setTravelKm(syncDistanceM);
+    controlsRef.current?.flyTo(syncDistanceM);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rd, syncDistanceM]);
 
   useEffect(() => {
     if (!rd || !onTravelChange) return;
@@ -1811,7 +1908,7 @@ export default function DebugScene({
           />
           <span style={{ minWidth: 60, textAlign: 'right' }}>{(travelKm / 1000).toFixed(1)}km</span>
           <button
-            onClick={() => setIsPlaying((p) => !p)}
+            onClick={() => setIsPlaying(!isPlaying)}
             style={{
               padding: '4px 12px', background: isPlaying ? '#555' : '#12b05f', color: '#fff', border: 'none',
               borderRadius: 6, cursor: 'pointer', fontFamily: 'sans-serif', fontSize: 13, fontWeight: 600, flexShrink: 0,
@@ -1864,7 +1961,7 @@ export default function DebugScene({
         <RouteMarkers rd={rd} slug={slug} state={state} mapStyle={mapStyle} endLabel={endLabel} travelM={travelKm} />
         <WedgeAltitudeLines rd={rd} state={state} endLabel={endLabel} />
         <WedgeTravelMarker rd={rd} state={state} travelM={travelKm} />
-        <SceneControls rd={rd} slug={slug} state={state} mapStyle={mapStyle} ref={controlsRef} />
+        <SceneControls rd={rd} slug={slug} state={state} mapStyle={mapStyle} viewRef={viewRef} viewActive={viewActive} travelM={travelKm} ref={controlsRef} />
         <CompassUpdater compassRef={compassRef} />
       </Canvas>
     </div>

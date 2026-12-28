@@ -7,7 +7,9 @@ const nextConfig = {
   // Redirects (old .html URLs, /gear-ratio-calculator) now live in
   // public/_redirects, and www → apex is a Cloudflare redirect rule —
   // Next's redirects() isn't supported by `output: 'export'`.
-  output: 'export',
+  // Builds only: in `next dev`, 14.2 throws "missing generateStaticParams" on
+  // dynamic pages when this is set, even though they export it.
+  output: process.env.NODE_ENV === 'development' ? undefined : 'export',
   images: { unoptimized: true },
 };
 

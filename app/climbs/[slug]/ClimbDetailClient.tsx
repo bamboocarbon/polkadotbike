@@ -22,7 +22,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import type { TravelInfo } from '../DebugScene';
+import type { TravelInfo, ViewPose } from '../DebugScene';
 import AADSUnit from '@/components/AADSUnit';
 import Footer from '@/components/Footer';
 import AchievabilityCards from '@/components/climb/AchievabilityCards';
@@ -36,6 +36,15 @@ import { lbsToKg } from '@/lib/units';
 import '@/components/climb/climb.css';
 
 const DebugScene = dynamic(() => import('../DebugScene'), { ssr: false });
+const PhotoScene = dynamic(() => import('../PhotoScene'), { ssr: false });
+
+// Google photo view. On the live site the key comes from /api/photo, which caps loads per month
+// (worker/photo.js). `next dev` has no Worker, so it uses the key in .env.local; the NODE_ENV
+// check keeps that key out of the built site.
+const PHOTO_CATS = new Set(['HC', 'ESP']);
+const PHOTO_DEV_SLUGS = new Set(['gavia-ponte-di-legno']); // still on trial, local only
+const PHOTO_DEV_KEY = process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_GOOGLE_TILES_KEY : undefined;
+const PHOTO_USED_UP = 'Photo view isn’t available just now — showing 3D View.';
 
 // Time constant (ms) for easing the displayed gradient toward its true
 // live value — same reasoning as DebugScene's FLY_SMOOTH_TAU_MS. During
@@ -86,20 +95,77 @@ const STOPS = [
   { key: 'C', label: 'Wedge', state: 'C' as const, mapStyle: 'flat' as const },
 ];
 
+// For the hidden viewer: it may not start or stop the shared Play.
+const ignore = () => {};
+
 interface ClimbDetailClientProps {
   name: string;
+  cat: string;
   summary: string;
 }
 
-export default function ClimbDetailClient({ name, summary }: ClimbDetailClientProps) {
+export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const [stopKey, setStopKey] = useState<string>('B-3d');
+  // One position shared by every viewer: the one on screen sets it, the hidden one follows.
   const [travel, setTravel] = useState<TravelInfo | null>(null);
+  // Play is shared too, so it carries on through a switch of view (at that view's own speed).
+  const [playing, setPlaying] = useState(false);
+  // Camera view handed between 3D View and Photo view on switching.
+  const viewRef = useRef<ViewPose | null>(null);
   const [S, setS] = useState<ClimbCalcState>(defaultClimbState);
   const [setupInitDone, setSetupInitDone] = useState(false);
   const [panelTab, setPanelTab] = useState<'setup' | 'gears'>('gears');
-  const stop = STOPS.find((s) => s.key === stopKey)!;
+  const photoClimb = PHOTO_CATS.has(cat) || (!!PHOTO_DEV_KEY && PHOTO_DEV_SLUGS.has(slug));
+  const [liveKey, setLiveKey] = useState<string>();
+  const [photoAvailable, setPhotoAvailable] = useState(false);
+  const [photoNote, setPhotoNote] = useState('');
+  const photoKey = photoClimb ? PHOTO_DEV_KEY ?? liveKey : undefined;
+  const showPhotoButton = photoClimb && (!!photoKey || photoAvailable);
+  useEffect(() => {
+    if (!photoClimb || PHOTO_DEV_KEY) return;
+    fetch('/api/photo')
+      .then((r) => r.json())
+      .then((d) => setPhotoAvailable(!!d.available))
+      .catch(() => {});
+  }, [photoClimb]);
+  const isPhoto = stopKey === 'photo' && !!photoKey;
+  // Photo view loads on first use (each load is billed), then stays running so switching is instant.
+  const [photoOpened, setPhotoOpened] = useState(false);
+  if (isPhoto && !photoOpened) setPhotoOpened(true);
+  // While Photo view is up, leave the other viewer on whichever stop it was showing.
+  const lastStopRef = useRef(STOPS[0]);
+  const stop = STOPS.find((s) => s.key === stopKey) ?? lastStopRef.current;
+  lastStopRef.current = stop;
+  // The first opening on a page claims one of the month's loads.
+  const claiming = useRef(false);
+  const openPhoto = async () => {
+    setPhotoNote('');
+    if (!photoKey) {
+      if (claiming.current) return;
+      claiming.current = true;
+      const key = await fetch('/api/photo', { method: 'POST' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.key as string | undefined)
+        .catch(() => undefined);
+      claiming.current = false;
+      if (!key) {
+        setPhotoAvailable(false);
+        setPhotoNote(PHOTO_USED_UP);
+        return;
+      }
+      setLiveKey(key);
+    }
+    setStopKey('photo');
+  };
+  const photoFailed = () => {
+    setStopKey(STOPS[0].key);
+    setPhotoOpened(false);
+    setLiveKey(undefined);
+    setPhotoAvailable(false);
+    setPhotoNote(PHOTO_USED_UP);
+  };
   const influences: [number, number] = stop.state === 'B' ? [1, 0] : [0, 1];
   const rawGradientPct = travel?.gradientPct ?? 0;
   // travel is null until the route loads, so its first-ever non-null value
@@ -180,10 +246,10 @@ export default function ClimbDetailClient({ name, summary }: ClimbDetailClientPr
           <div>
             <div className="glass" style={{ position: 'relative', height: 640, overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {STOPS.map((s) => (
+                {[...STOPS, ...(showPhotoButton ? [{ key: 'photo', label: 'Photo view' }] : [])].map((s) => (
                   <button
                     key={s.key}
-                    onClick={() => setStopKey(s.key)}
+                    onClick={() => (s.key === 'photo' ? openPhoto() : setStopKey(s.key))}
                     style={{
                       padding: '8px 16px',
                       background: stopKey === s.key ? '#3b82f6' : '#333',
@@ -198,7 +264,19 @@ export default function ClimbDetailClient({ name, summary }: ClimbDetailClientPr
                   </button>
                 ))}
               </div>
-              <DebugScene key={slug} slug={slug} influences={influences} state={stop.state} mapStyle={stop.mapStyle} onTravelChange={setTravel} />
+              {photoNote && !isPhoto && (
+                <div style={{ position: 'absolute', top: 54, left: 10, zIndex: 12, background: '#333', color: '#fff', padding: '8px 12px', borderRadius: 6, fontSize: 13 }}>
+                  {photoNote}
+                </div>
+              )}
+              <div style={{ position: 'absolute', inset: 0, visibility: isPhoto ? 'hidden' : 'visible' }}>
+                <DebugScene key={slug} slug={slug} influences={influences} state={stop.state} mapStyle={stop.mapStyle} onTravelChange={isPhoto ? undefined : setTravel} syncDistanceM={isPhoto ? travel?.distanceM : undefined} playing={!isPhoto && playing} onPlayingChange={isPhoto ? ignore : setPlaying} viewRef={showPhotoButton ? viewRef : undefined} viewActive={!isPhoto} />
+              </div>
+              {photoKey && photoOpened && (
+                <div style={{ position: 'absolute', inset: 0, visibility: isPhoto ? 'visible' : 'hidden' }}>
+                  <PhotoScene key={slug} slug={slug} name={name} apiKey={photoKey} onFail={photoFailed} active={isPhoto} onTravelChange={isPhoto ? setTravel : undefined} syncDistanceM={isPhoto ? undefined : travel?.distanceM} playing={isPhoto && playing} onPlayingChange={isPhoto ? setPlaying : ignore} viewRef={viewRef} startDistanceM={travel?.distanceM ?? 0} />
+                </div>
+              )}
             </div>
             {buyInfo && (
               <div style={{ marginTop: 16 }}>
