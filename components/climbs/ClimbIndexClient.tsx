@@ -8,7 +8,8 @@ export interface ClimbIndexItem {
   cat: string;
   len: number;
   grad: number;
-  elev: number;
+  /** Metres climbed from the foot to the top (length × average gradient). */
+  gain: number;
   race: 'tdf' | 'giro' | 'vuelta';
   raceLabel: string;
   /** Race years this climb features in, e.g. [2026] or [2026, 2027]. */
@@ -32,13 +33,13 @@ const RACE_CHIPS: { key: 'all' | 'tdf' | 'giro' | 'vuelta'; label: string; disab
 
 const YEAR_CHIPS = [2026, 2027];
 
-type SortKey = 'cat' | 'name' | 'len' | 'grad' | 'elev' | 'event' | 'year';
+type SortKey = 'cat' | 'name' | 'len' | 'grad' | 'gain' | 'event' | 'year';
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'cat', label: 'Category' },
   { key: 'name', label: 'Climb' },
   { key: 'len', label: 'Length' },
   { key: 'grad', label: 'Gradient' },
-  { key: 'elev', label: 'Vert climb' },
+  { key: 'gain', label: 'Vert climb' },
   { key: 'event', label: 'Event' },
   { key: 'year', label: 'Year' },
 ];
@@ -51,7 +52,7 @@ function cmp(a: ClimbIndexItem, b: ClimbIndexItem, key: SortKey): number {
     case 'name': return fold(a.name).localeCompare(fold(b.name));
     case 'len': return a.len - b.len;
     case 'grad': return a.grad - b.grad;
-    case 'elev': return a.elev - b.elev;
+    case 'gain': return a.gain - b.gain;
     case 'event': return a.raceLabel.localeCompare(b.raceLabel);
     case 'year': return Math.min(...a.years) - Math.min(...b.years);
   }
@@ -161,7 +162,7 @@ export default function ClimbIndexClient({ climbs }: { climbs: ClimbIndexItem[] 
               </span>
               <span className="ci-cell" data-col="len">{c.len}km</span>
               <span className="ci-cell" data-col="grad">{c.grad}%</span>
-              <span className="ci-cell" data-col="elev">{c.elev.toLocaleString()}m</span>
+              <span className="ci-cell" data-col="elev">{c.gain.toLocaleString()}m</span>
               <span className="ci-cell" data-col="event">{c.raceLabel}</span>
               <span className="ci-cell" data-col="year">{c.years.join(', ')}</span>
             </>

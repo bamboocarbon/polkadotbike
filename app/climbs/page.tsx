@@ -12,7 +12,7 @@ const PAGE_URL = 'https://polkadotbike.com/climbs';
 // mapped and the minor (Cat3) climbs get added back in.
 const TITLE = 'Every Major Climb of the 2026 Grand Tours (2027 Added as Confirmed) · Polka Dot Bike';
 const DESCRIPTION =
-  "All 80 major, categorised climbs of the 2026 Tour de France, Giro d'Italia and Vuelta a España — gradient, length, summit altitude and the gearing you'd need for each.";
+  "All 80 major, categorised climbs of the 2026 Tour de France, Giro d'Italia and Vuelta a España — gradient, length, metres climbed and the gearing you'd need for each.";
 
 // Added to the nav 2026-08-13 (Robin) so it's reachable while developing.
 // Individual climb detail pages now exist at /climbs/<slug> (moved from
@@ -94,7 +94,7 @@ const climbs: ClimbIndexItem[] = (climbIndexData.climbs as RawClimb[])
       cat: c.cat,
       len: c.len,
       grad: c.grad,
-      elev: c.elev,
+      gain: Math.round(c.len * c.grad * 10),
       race,
       raceLabel: RACE_LABELS[race] || race,
       years,
@@ -167,7 +167,7 @@ export default function ClimbsIndexPage() {
       </div>
 
       <div className="ci-wrap">
-        <p className="ci-intro">Every major categorised climb of the three 2026 Grand Tours, with its length, average gradient and summit altitude. Open any climb for its gradient profile kilometre by kilometre, every stage it appears on, and the gearing you&apos;d need to ride it yourself.</p>
+        <p className="ci-intro">Every major categorised climb of the three 2026 Grand Tours, with its length, average gradient and metres climbed. Open any climb for its gradient profile kilometre by kilometre, every stage it appears on, and the gearing you&apos;d need to ride it yourself.</p>
 
         <ClimbIndexClient climbs={climbs} />
       </div>

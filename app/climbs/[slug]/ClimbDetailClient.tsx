@@ -42,8 +42,8 @@ const PhotoScene = dynamic(() => import('../PhotoScene'), { ssr: false });
 // (worker/photo.js). `next dev` has no Worker, so it uses the key in .env.local; the NODE_ENV
 // check keeps that key out of the built site.
 const PHOTO_CATS = new Set(['HC', 'ESP']);
-// 2027 climbs have no official category yet, so they're listed by name (Robin, 2026-12-30: the
-// biggest climbing, Gavia down to Soulor).
+// Besides HC and ESP, climbs listed by name (Robin, 2026-12-30): everything at or above the Col du
+// Soulor, by summit height at first and then by metres climbed. 2027 first, then 2026.
 const PHOTO_SLUGS = new Set([
   'gavia-ponte-di-legno',
   'col-de-portet',
@@ -61,6 +61,36 @@ const PHOTO_SLUGS = new Set([
   'grand-colombier',
   'col-de-la-croix-fry-la-clusaz',
   'col-du-soulor',
+  'subiaco-monte-livata',
+  'sarnano-sassotetto',
+  // 2026
+  'penas-blancas',
+  'piancavallo',
+  'port-denvalira',
+  'passo-falzarego',
+  'coll-dordino',
+  'aramon-valdelinares',
+  'font-romeu',
+  'orcieres-merlette',
+  'collada-de-beixalis',
+  'pila',
+  'col-de-toses-collada-de-toses',
+  'alto-de-velefique',
+  'forcella-staulanza',
+  'puerto-de-el-duque',
+  'blockhaus',
+  'col-du-noyer',
+  'cari',
+  'col-du-saint-barthelemy',
+  'passo-duran',
+  'verrogne',
+  'puy-mary-pas-de-peyrol',
+  'col-de-mont-louis',
+  'col-du-telegraphe',
+  'puerto-de-san-rafael',
+  'coi',
+  'col-daspin',
+  'puerto-de-el-purche',
 ]);
 const PHOTO_DEV_KEY = process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_GOOGLE_TILES_KEY : undefined;
 const PHOTO_USED_UP = 'Photo view isn’t available just now — showing 3D View.';
