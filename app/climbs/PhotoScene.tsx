@@ -37,6 +37,10 @@ const MARKER_HEIGHT_M = 60;
 // This much road either side of the marker is always drawn, even behind a crest.
 const UNDER_MARKER_M = 250;
 const MAX_SURFACE_GAP_M = 45; // beyond this a ray has hit a tunnel roof / cliff, not the road
+// Google's heights sit above the GPX ones by the geoid height: about 50m across Europe. Ground not yet
+// loaded in detail can read hundreds of metres out, and must not count towards that figure.
+const GEOID_M = 48;
+const GEOID_SPREAD_M = 30;
 // Phones get less work per frame: fewer draping rays, slower line rebuilds and coarser tiles.
 const PHONE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 const RAYS_PER_FRAME = PHONE ? 3 : 12;
@@ -155,7 +159,8 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
   // believable, otherwise the GPX elevation shifted by the typical difference.
   const heights = () => {
     const diffs = pts.flatMap((p, i) => (hits.current[i] == null ? [] : [hits.current[i]! - p.elevationM])).sort((a, b) => a - b);
-    const offset = diffs.length ? diffs[diffs.length >> 1] : 48; // ~geoid height in the Alps
+    const near = diffs.filter((d) => Math.abs(d - GEOID_M) < GEOID_SPREAD_M);
+    const offset = near.length ? near[near.length >> 1] : GEOID_M;
     const raw = pts.map((p, i) => {
       const expected = p.elevationM + offset;
       const h = hits.current[i];
@@ -219,7 +224,8 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
       const from = toWorld(tiles, pts[i], 6000);
       raycaster.set(from, toWorld(tiles, pts[i], 0).sub(from).normalize());
       const hit = raycaster.intersectObject(tiles.group, true)[0];
-      if (hit) hits.current[i] = 6000 - hit.distance;
+      // A wild reading never replaces a believable one.
+      if (hit && Math.abs(6000 - hit.distance - pts[i].elevationM - GEOID_M) < GEOID_SPREAD_M + MAX_SURFACE_GAP_M) hits.current[i] = 6000 - hit.distance;
     }
 
     const now = performance.now();
