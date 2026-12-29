@@ -313,7 +313,7 @@ export function buildRibbonColors(
 // changes — a slider control over this window lets the ribbon's colouring
 // be de-noised interactively without re-fetching/rebuilding route data.
 // windowM<=0 returns the original per-point gradients unchanged (max detail).
-export function smoothGradients(route: RoutePoint[], windowM: number): number[] {
+export function smoothGradients(route: Pick<RoutePoint, 'distanceM' | 'elevationM' | 'gradientPct'>[], windowM: number): number[] {
   const n = route.length;
   if (windowM <= 0 || n < 2) return route.map((p) => p.gradientPct);
   const total = route[n - 1].distanceM;

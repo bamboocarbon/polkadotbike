@@ -112,6 +112,7 @@ export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailCli
   const [travel, setTravel] = useState<TravelInfo | null>(null);
   // Play is shared too, so it carries on through a switch of view (at that view's own speed).
   const [playing, setPlaying] = useState(false);
+  const [smoothing, setSmoothing] = useState(0);
   // Camera view handed between 3D View and Photo view on switching.
   const viewRef = useRef<ViewPose | null>(null);
   const [S, setS] = useState<ClimbCalcState>(defaultClimbState);
@@ -270,11 +271,11 @@ export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailCli
                 </div>
               )}
               <div style={{ position: 'absolute', inset: 0, visibility: isPhoto ? 'hidden' : 'visible' }}>
-                <DebugScene key={slug} slug={slug} influences={influences} state={stop.state} mapStyle={stop.mapStyle} onTravelChange={isPhoto ? undefined : setTravel} syncDistanceM={isPhoto ? travel?.distanceM : undefined} playing={!isPhoto && playing} onPlayingChange={isPhoto ? ignore : setPlaying} viewRef={showPhotoButton ? viewRef : undefined} viewActive={!isPhoto} />
+                <DebugScene key={slug} slug={slug} influences={influences} state={stop.state} mapStyle={stop.mapStyle} onTravelChange={isPhoto ? undefined : setTravel} syncDistanceM={isPhoto ? travel?.distanceM : undefined} playing={!isPhoto && playing} onPlayingChange={isPhoto ? ignore : setPlaying} viewRef={showPhotoButton ? viewRef : undefined} viewActive={!isPhoto} smoothing={smoothing} onSmoothingChange={setSmoothing} />
               </div>
               {photoKey && photoOpened && (
                 <div style={{ position: 'absolute', inset: 0, visibility: isPhoto ? 'visible' : 'hidden' }}>
-                  <PhotoScene key={slug} slug={slug} name={name} apiKey={photoKey} onFail={photoFailed} active={isPhoto} onTravelChange={isPhoto ? setTravel : undefined} syncDistanceM={isPhoto ? undefined : travel?.distanceM} playing={isPhoto && playing} onPlayingChange={isPhoto ? setPlaying : ignore} viewRef={viewRef} startDistanceM={travel?.distanceM ?? 0} />
+                  <PhotoScene key={slug} slug={slug} name={name} apiKey={photoKey} onFail={photoFailed} active={isPhoto} onTravelChange={isPhoto ? setTravel : undefined} syncDistanceM={isPhoto ? undefined : travel?.distanceM} playing={isPhoto && playing} onPlayingChange={isPhoto ? setPlaying : ignore} viewRef={viewRef} startDistanceM={travel?.distanceM ?? 0} smoothing={smoothing} onSmoothingChange={setSmoothing} />
                 </div>
               )}
             </div>

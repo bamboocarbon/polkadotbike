@@ -1706,6 +1706,8 @@ export default function DebugScene({
   onPlayingChange,
   viewRef,
   viewActive = true,
+  smoothing,
+  onSmoothingChange,
   footprintScale = DEFAULT_FOOTPRINT_SCALE,
   playDurationS = DEFAULT_PLAY_DURATION_S,
   maxSmoothingM = DEFAULT_MAX_SMOOTHING_M,
@@ -1729,6 +1731,9 @@ export default function DebugScene({
   /** Camera view shared with another viewer, and whether this one is on screen. */
   viewRef?: React.MutableRefObject<ViewPose | null>;
   viewActive?: boolean;
+  /** Smoothing slider value held by the page (shared between viewers). Omit to keep it in here. */
+  smoothing?: number;
+  onSmoothingChange?: (value: number) => void;
   /** Horizontal (x/z) footprint multiplier — see DEFAULT_FOOTPRINT_SCALE's
    *  comment. Defaults to the value every Grand Tour climb already renders
    *  with; only Rebecca's Private Idaho currently passes a larger override. */
@@ -1770,7 +1775,9 @@ export default function DebugScene({
   // slider move smoothly but only change the smoothing amount in 50m
   // increments." Keeps native drag motion fluid while avoiding a re-smooth
   // recompute on every pixel of movement.
-  const [smoothWindowMRaw, setSmoothWindowMRaw] = useState(0);
+  const [ownSmoothing, setOwnSmoothing] = useState(0);
+  const smoothWindowMRaw = smoothing ?? ownSmoothing;
+  const setSmoothWindowMRaw = onSmoothingChange ?? setOwnSmoothing;
   const SMOOTH_STEP_M = 50;
   const smoothWindowM = Math.round(smoothWindowMRaw / SMOOTH_STEP_M) * SMOOTH_STEP_M;
   const [ownPlaying, setOwnPlaying] = useState(false);

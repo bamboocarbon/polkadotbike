@@ -15,6 +15,7 @@ import { TilesRenderer } from '3d-tiles-renderer/three';
 import { GoogleCloudAuthPlugin } from '3d-tiles-renderer/core/plugins';
 import { GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/three/plugins';
 import { colourForGradient } from '@/lib/climbs/gradientColour';
+import { smoothGradients } from '@/lib/climbs/morphGeometry';
 import type { TravelInfo, ViewPose } from './DebugScene';
 
 interface Pt {
@@ -37,6 +38,9 @@ const LINE_REBUILD_MS = PHONE ? 500 : 200;
 const HEIGHTS_MS = PHONE ? 1200 : 700;
 const RIDGE_CHECK_MS = 120;
 const PLAY_DURATION_S = 40;
+// Same range and steps as the Smoothing slider in the other views.
+const MAX_SMOOTHING_M = 1000;
+const SMOOTH_STEP_M = 50;
 const CAMERA_CLEARANCE_M = 120; // the camera never comes closer to the ground than this
 const DOWN = new THREE.Vector3(0, -1, 0);
 const DEG = Math.PI / 180;
@@ -70,10 +74,11 @@ function Label({ at, text }: { at: THREE.Vector3; text: string }) {
   );
 }
 
-function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followRef, resetRef, onFail, onCredit }: {
+function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, travelRef, followRef, resetRef, onFail, onCredit }: {
   name: string;
   apiKey: string;
   pts: Pt[];
+  smoothWindowM: number;
   active: boolean;
   viewRef: React.MutableRefObject<ViewPose | null>;
   playing: boolean;
@@ -310,7 +315,7 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
     }
   });
 
-  const colours = useMemo(() => pts.map((p) => colourForGradient(p.gradientPct)), [pts]);
+  const colours = useMemo(() => smoothGradients(pts, smoothWindowM).map((g) => colourForGradient(g)), [pts, smoothWindowM]);
   const labels = useMemo(() => {
     const out: { i: number; text: string }[] = [{ i: 0, text: `Start · ${Math.round(pts[0].elevationM)}m` }];
     const total = pts[pts.length - 1].distanceM;
@@ -341,7 +346,7 @@ function World({ name, apiKey, pts, active, viewRef, playing, travelRef, followR
   );
 }
 
-export default function PhotoScene({ slug, name, apiKey, active, onTravelChange, syncDistanceM, startDistanceM, playing, onPlayingChange: setPlaying, viewRef, onFail }: {
+export default function PhotoScene({ slug, name, apiKey, active, onTravelChange, syncDistanceM, startDistanceM, playing, onPlayingChange: setPlaying, viewRef, onFail, smoothing, onSmoothingChange }: {
   slug: string;
   name: string;
   apiKey: string;
@@ -356,6 +361,9 @@ export default function PhotoScene({ slug, name, apiKey, active, onTravelChange,
   playing: boolean;
   onPlayingChange: (playing: boolean) => void;
   viewRef: React.MutableRefObject<ViewPose | null>;
+  /** Smoothing slider value, shared with the other viewer. */
+  smoothing: number;
+  onSmoothingChange: (value: number) => void;
   /** Google could not be loaded at all. */
   onFail: () => void;
 }) {
@@ -366,6 +374,7 @@ export default function PhotoScene({ slug, name, apiKey, active, onTravelChange,
   const followRef = useRef(startDistanceM > 0);
   const resetRef = useRef(false);
   travelRef.current = travel;
+  const smoothWindowM = Math.round(smoothing / SMOOTH_STEP_M) * SMOOTH_STEP_M;
 
   useEffect(() => {
     if (playing && pts && travel >= pts[pts.length - 1].distanceM) setPlaying(false);
@@ -437,6 +446,14 @@ export default function PhotoScene({ slug, name, apiKey, active, onTravelChange,
             {playing ? 'Pause' : 'Play'}
           </button>
         </div>
+        <div className="map-overlay">
+          <span>Smoothing</span>
+          <input
+            type="range" min={0} max={MAX_SMOOTHING_M} step={1} value={smoothing} className="map-overlay-slider"
+            onChange={(e) => onSmoothingChange(Number(e.target.value))}
+          />
+          <span style={{ minWidth: 46, textAlign: 'right' }}>{smoothWindowM === 0 ? 'off' : `${smoothWindowM}m`}</span>
+        </div>
       </div>
       {/* Google's required credit */}
       <div style={{ position: 'absolute', left: 8, right: 8, bottom: 6, zIndex: 10, display: 'flex', gap: 8, fontSize: 11, color: '#fff', textShadow: '0 0 3px #000', pointerEvents: 'none' }}>
@@ -445,7 +462,7 @@ export default function PhotoScene({ slug, name, apiKey, active, onTravelChange,
       </div>
       <Canvas frameloop={active ? 'always' : 'never'} camera={{ fov: 45, near: 5, far: 400000 }} gl={{ antialias: true, logarithmicDepthBuffer: true }}>
         <color attach="background" args={['#8fbbe8']} />
-        <World name={name} apiKey={apiKey} pts={pts} active={active} viewRef={viewRef} playing={playing} travelRef={travelRef} followRef={followRef} resetRef={resetRef} onFail={onFail} onCredit={setCredit} />
+        <World name={name} apiKey={apiKey} pts={pts} smoothWindowM={smoothWindowM} active={active} viewRef={viewRef} playing={playing} travelRef={travelRef} followRef={followRef} resetRef={resetRef} onFail={onFail} onCredit={setCredit} />
       </Canvas>
     </div>
   );
