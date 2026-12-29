@@ -30,6 +30,12 @@ const LIFT_M = 0.5; // line height above the photographed surface: on the road, 
 // The line is then pulled this far along the line of sight, so bumps in the mesh don't swallow it
 // without shifting where it appears on screen.
 const PULL_TOWARD_CAMERA_M = 25;
+// A faint second copy is pulled further, so it shows through trees and small crests just in front of
+// the road, but not through a whole hillside from a lower part of the climb.
+const GHOST_REACH_M = 120;
+const MARKER_HEIGHT_M = 60;
+// This much road either side of the marker is always drawn, even behind a crest.
+const UNDER_MARKER_M = 250;
 const MAX_SURFACE_GAP_M = 45; // beyond this a ray has hit a tunnel roof / cliff, not the road
 // Phones get less work per frame: fewer draping rays, slower line rebuilds and coarser tiles.
 const PHONE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -91,6 +97,9 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
   const { camera, gl } = useThree();
   const [tiles, setTiles] = useState<TilesRenderer | null>(null);
   const [line, setLine] = useState<THREE.Vector3[] | null>(null);
+  const [ghost, setGhost] = useState<THREE.Vector3[] | null>(null);
+  // First and last route point of the stretch under the marker.
+  const [under, setUnder] = useState<[number, number]>([0, 1]);
   const controls = useRef<any>(null);
   const marker = useRef<THREE.Mesh>(null);
   const hits = useRef<(number | null)[]>([]);
@@ -220,12 +229,17 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
     }
     if (current.current.length && now - timers.current.line > LINE_REBUILD_MS) {
       timers.current.line = now;
-      setLine(pts.map((p, i) => {
+      const pulled = (reach: number, share: number) => pts.map((p, i) => {
         const v = toWorld(tiles, p, current.current[i]);
         const toCamera = camera.position.clone().sub(v);
         const dist = toCamera.length();
-        return v.addScaledVector(toCamera.normalize(), Math.min(PULL_TOWARD_CAMERA_M, dist * 0.05));
-      }));
+        return v.addScaledVector(toCamera.normalize(), Math.min(reach, dist * share));
+      });
+      setLine(pulled(PULL_TOWARD_CAMERA_M, 0.05));
+      setGhost(pulled(GHOST_REACH_M, 0.15));
+      const from = indexAt(pts, travelRef.current - UNDER_MARKER_M).i;
+      const to = Math.min(pts.length - 1, indexAt(pts, travelRef.current + UNDER_MARKER_M).i + 1);
+      setUnder((prev) => (prev[0] === from && prev[1] === to ? prev : [from, to]));
     }
     if (now - timers.current.credit > 1000) {
       timers.current.credit = now;
@@ -235,8 +249,10 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
 
     if (current.current.length && marker.current) {
       const { i, f } = indexAt(pts, travelRef.current);
-      const rider = toWorld(tiles, pts[i], current.current[i] + 25).lerp(toWorld(tiles, pts[i + 1], current.current[i + 1] + 25), f);
+      const rider = toWorld(tiles, pts[i], current.current[i]).lerp(toWorld(tiles, pts[i + 1], current.current[i + 1]), f);
+      // Tip on the line.
       marker.current.position.copy(rider);
+      marker.current.position.y += MARKER_HEIGHT_M / 2;
       if (followRef.current && controls.current) {
         const want = desired.current;
         if (!wasFollowing.current && posed.current) {
@@ -254,7 +270,7 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
           want.phi = THREE.MathUtils.clamp(want.phi + seen.phi - applied.current.phi, 0.1, 1.4);
           want.radius = THREE.MathUtils.clamp(want.radius * (seen.radius / applied.current.radius), 150, 40000);
         }
-        controls.current.target.lerp(rider, 1 - Math.exp(-dt / 0.35));
+        controls.current.target.lerp(rider.clone().setY(rider.y + 25), 1 - Math.exp(-dt / 0.35)); // just above the road
         camera.position.setFromSpherical(want).add(controls.current.target);
         camera.position.y += lift.current.now;
         controls.current.update();
@@ -329,17 +345,19 @@ function World({ name, apiKey, pts, smoothWindowM, active, viewRef, playing, tra
       {tiles && <primitive object={tiles.group} />}
       {line && (
         <>
-          {/* faint copy drawn through everything, so bends hidden by trees or ridges still read */}
-          <Line points={line} vertexColors={colours} lineWidth={2} transparent opacity={0.35} depthTest={false} renderOrder={1} />
+          {/* faint copy, so bends just hidden by trees or a crest still read */}
+          {ghost && <Line points={ghost} vertexColors={colours} lineWidth={2} transparent opacity={0.35} renderOrder={1} />}
           <Line points={line} vertexColors={colours} lineWidth={5} renderOrder={2} />
+          <Line points={line.slice(under[0], under[1] + 1)} vertexColors={colours.slice(under[0], under[1] + 1)} lineWidth={5} depthTest={false} renderOrder={2} />
           {labels.map((l) => (
             <Label key={l.text} at={line[l.i]} text={l.text} />
           ))}
         </>
       )}
       <mesh ref={marker} rotation={[Math.PI, 0, 0]} renderOrder={4}>
-        <coneGeometry args={[22, 60, 16]} />
-        <meshBasicMaterial color="#fff" />
+        <coneGeometry args={[22, MARKER_HEIGHT_M, 16]} />
+        {/* transparent so it is drawn after the faint route copy, which would otherwise cross it */}
+        <meshBasicMaterial color="#fff" transparent depthTest={false} />
       </mesh>
       <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxPolarAngle={1.4} minDistance={150} maxDistance={40000} />
     </>

@@ -42,7 +42,26 @@ const PhotoScene = dynamic(() => import('../PhotoScene'), { ssr: false });
 // (worker/photo.js). `next dev` has no Worker, so it uses the key in .env.local; the NODE_ENV
 // check keeps that key out of the built site.
 const PHOTO_CATS = new Set(['HC', 'ESP']);
-const PHOTO_DEV_SLUGS = new Set(['gavia-ponte-di-legno']); // still on trial, local only
+// 2027 climbs have no official category yet, so they're listed by name (Robin, 2026-12-30: the
+// biggest climbing, Gavia down to Soulor).
+const PHOTO_SLUGS = new Set([
+  'gavia-ponte-di-legno',
+  'col-de-portet',
+  'mortirolo-mazzo',
+  'col-du-pre',
+  'zoncolan-ovaro',
+  'montee-de-bisanne',
+  'piani-di-bobbio',
+  'col-de-la-colombiere',
+  'hourquette-d-ancizan',
+  'forca-di-presta',
+  'col-de-soudet',
+  'forca-ventolosa',
+  'madonna-di-campiglio',
+  'grand-colombier',
+  'col-de-la-croix-fry-la-clusaz',
+  'col-du-soulor',
+]);
 const PHOTO_DEV_KEY = process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_GOOGLE_TILES_KEY : undefined;
 const PHOTO_USED_UP = 'Photo view isn’t available just now — showing 3D View.';
 
@@ -118,7 +137,7 @@ export default function ClimbDetailClient({ name, cat, summary }: ClimbDetailCli
   const [S, setS] = useState<ClimbCalcState>(defaultClimbState);
   const [setupInitDone, setSetupInitDone] = useState(false);
   const [panelTab, setPanelTab] = useState<'setup' | 'gears'>('gears');
-  const photoClimb = PHOTO_CATS.has(cat) || (!!PHOTO_DEV_KEY && PHOTO_DEV_SLUGS.has(slug));
+  const photoClimb = PHOTO_CATS.has(cat) || PHOTO_SLUGS.has(slug);
   const [liveKey, setLiveKey] = useState<string>();
   const [photoAvailable, setPhotoAvailable] = useState(false);
   const [photoNote, setPhotoNote] = useState('');
