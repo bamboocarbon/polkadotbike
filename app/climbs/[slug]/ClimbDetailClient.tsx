@@ -43,7 +43,7 @@ const PhotoScene = dynamic(() => import('../PhotoScene'), { ssr: false });
 // check keeps that key out of the built site.
 const PHOTO_CATS = new Set(['HC', 'ESP']);
 // Besides HC and ESP, climbs listed by name (Robin, 2026-12-30): everything at or above the Col du
-// Soulor, by summit height at first and then by metres climbed. 2027 first, then 2026.
+// Soulor, by summit height at first and then by metres climbed, then hand-picked swaps. 2027 first, then 2026.
 const PHOTO_SLUGS = new Set([
   'gavia-ponte-di-legno',
   'col-du-tourmalet-2027',
@@ -57,10 +57,11 @@ const PHOTO_SLUGS = new Set([
   'hourquette-d-ancizan',
   'forca-di-presta',
   'col-de-soudet',
-  'forca-ventolosa',
+  'passo-dei-due-santi-zeri',
   'madonna-di-campiglio',
   'grand-colombier',
-  'col-de-la-croix-fry-la-clusaz',
+  'col-de-la-lusette',
+  'col-de-burdincurutcheta',
   'col-du-soulor',
   'subiaco-monte-livata',
   'sarnano-sassotetto',
