@@ -46,6 +46,7 @@ const PHOTO_CATS = new Set(['HC', 'ESP']);
 // Soulor, by summit height at first and then by metres climbed. 2027 first, then 2026.
 const PHOTO_SLUGS = new Set([
   'gavia-ponte-di-legno',
+  'col-du-tourmalet-2027',
   'col-de-portet',
   'mortirolo-mazzo',
   'col-du-pre',
